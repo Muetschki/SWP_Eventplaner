@@ -6,6 +6,7 @@ import { currentUser } from '../auth.js'
 import {
   categories,
   formatDate,
+  isPastDate,
   loadCategories,
   loadEvents,
   loadUsers,
@@ -32,6 +33,10 @@ let requestId = 0
 
 function isOwner() {
   return Boolean(currentUser.value) && event.value?.createdBy === currentUser.value.id
+}
+
+function isPast() {
+  return isPastDate(event.value?.date)
 }
 
 async function loadEvent() {
@@ -63,7 +68,7 @@ function hasJoined() {
 }
 
 async function updateParticipation(participating) {
-  if (joining.value) return
+  if (joining.value || isPast()) return
 
   joining.value = true
   error.value = ''
@@ -121,6 +126,8 @@ async function unlockEvent() {
 }
 
 async function startEdit() {
+  if (isPast()) return
+
   confirmingDelete.value = false
   error.value = ''
   title.value = event.value.title
@@ -285,21 +292,27 @@ async function deleteEvent() {
 
     <p v-if="error" class="error">{{ error }}</p>
 
+    <p v-if="isPast()" class="muted">This event is in the past.</p>
     <p v-if="hasJoined()" class="joined-note">You joined this event.</p>
     <div class="actions">
       <button
-        v-if="hasJoined()"
+        v-if="hasJoined() && !isPast()"
         type="button"
         :disabled="joining || deleting"
         @click="leaveEvent"
       >
         {{ joining ? 'Leaving...' : 'Leave event' }}
       </button>
-      <button v-else type="button" :disabled="joining || deleting" @click="joinEvent">
+      <button
+        v-else-if="!isPast()"
+        type="button"
+        :disabled="joining || deleting"
+        @click="joinEvent"
+      >
         {{ joining ? 'Joining...' : 'Join event' }}
       </button>
       <button
-        v-if="isOwner() && !confirmingDelete"
+        v-if="isOwner() && !confirmingDelete && !isPast()"
         type="button"
         class="secondary"
         @click="startEdit"

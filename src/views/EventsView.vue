@@ -2,13 +2,25 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { currentUser, logout } from '../auth.js'
-import { categories, events, filters, formatDate, loadCategories, loadEvents } from '../data.js'
+import {
+  categories,
+  events,
+  filters,
+  formatDate,
+  isPastDate,
+  loadCategories,
+  loadEvents,
+} from '../data.js'
 
 const router = useRouter()
 const loadError = ref('')
+const showArchive = ref(false)
 let searchTimer = null
 
 const isFiltering = computed(() => Boolean(filters.value.q.trim() || filters.value.categoryId))
+const visibleEvents = computed(() =>
+  events.value.filter((event) => isPastDate(event.date) === showArchive.value),
+)
 
 async function refresh() {
   try {
@@ -61,8 +73,18 @@ function hasJoined(event) {
     <div class="master-detail">
       <aside class="master">
         <div class="master-head">
-          <h1>Events</h1>
-          <router-link class="button" to="/events/new">Add event</router-link>
+          <h1>{{ showArchive ? 'Archive' : 'Events' }}</h1>
+          <div class="master-tools">
+            <button
+              type="button"
+              class="secondary"
+              :class="{ 'is-active': showArchive }"
+              @click="showArchive = !showArchive"
+            >
+              {{ showArchive ? 'Upcoming' : 'Archive' }}
+            </button>
+            <router-link v-if="!showArchive" class="button" to="/events/new">Add event</router-link>
+          </div>
         </div>
 
         <div class="field">
@@ -85,14 +107,20 @@ function hasJoined(event) {
           </select>
         </div>
 
+        <div class="master-scroll">
         <p v-if="loadError" class="error">{{ loadError }}</p>
-        <p v-else-if="events.length === 0 && isFiltering" class="muted">
+        <p v-else-if="visibleEvents.length === 0 && isFiltering" class="muted">
           No events match your search.
         </p>
-        <p v-else-if="events.length === 0" class="muted">No events yet. Add the first one.</p>
+        <p v-else-if="visibleEvents.length === 0 && showArchive" class="muted">
+          No past events yet.
+        </p>
+        <p v-else-if="visibleEvents.length === 0" class="muted">
+          No upcoming events. Add the first one.
+        </p>
 
         <ul class="event-list">
-          <li v-for="event in events" :key="event.id">
+          <li v-for="event in visibleEvents" :key="event.id">
             <router-link :to="'/events/' + event.id" class="event-link">
               <span class="event-title">{{ event.title }}</span>
               <span class="event-meta">
@@ -108,6 +136,7 @@ function hasJoined(event) {
             </router-link>
           </li>
         </ul>
+        </div>
       </aside>
 
       <section class="detail">
